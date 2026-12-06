@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cat or Dog Classifier</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <div class="container">
+      <nav class="navbar">
+        <span class="brand">Cat or Dog?</span>
+      </nav>
+
+      <header>
+        <h1>Cat or Dog Classifier</h1>
+        <p>Upload a picture and let the model make a prediction!</p>
+      </header>
+
+      <main>
+        <section class="panel">
+          <h2>Choose an Image</h2>
+          <p class="instructions">Upload a JPEG or PNG under 5 MiB.</p>
+
+          <form id="uploadForm" class="form">
+            <label for="imageInput">Image file</label>
+            <input
+              id="imageInput"
+              name="image"
+              type="file"
+              accept="image/jpeg,image/png"
+              required
+            />
+            <button id="submitButton" type="submit">Classify Image</button>
+          </form>
+
+          <p id="result" class="result" role="status" aria-live="polite"></p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

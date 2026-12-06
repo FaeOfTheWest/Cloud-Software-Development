@@ -23,7 +23,7 @@ TEST_DIR = BASE_DIR / "test"
 MODEL_DIR = BASE_DIR / "model"
 MODEL_DIR.mkdir(exist_ok=True)
 
-IMAGE_SIZE = (128, 128)
+IMAGE_SIZE = (256, 256)
 BATCH_SIZE = 32
 EPOCHS = 10
 SEED = 123
@@ -89,52 +89,113 @@ validation_ds = validation_ds.prefetch(buffer_size=AUTOTUNE)
 test_ds = test_ds.prefetch(buffer_size=AUTOTUNE)
 
 #build the CNN model
-model = Sequential([
+# Old model architecture
+# model = Sequential([
 
-    Input(shape=(128, 128, 3)),
+#     Input(shape=(256, 256, 3)),
 
-    # First convolutional block
-    Conv2D(32, (3, 3), activation="relu"),
-    BatchNormalization(),
-    MaxPooling2D((2, 2)),
+#     # First convolutional block
+#     Conv2D(32, (3, 3), activation="relu"),
+#     BatchNormalization(),
+#     MaxPooling2D((2, 2)),
 
-    # Second convolutional block
-    Conv2D(64, (3, 3), activation="relu"),
-    BatchNormalization(),
-    MaxPooling2D((2, 2)),
+#     # Second convolutional block
+#     Conv2D(64, (3, 3), activation="relu"),
+#     BatchNormalization(),
+#     MaxPooling2D((2, 2)),
 
-    # Third convolutional block
-    Conv2D(128, (3, 3), activation="relu"),
-    BatchNormalization(),
-    MaxPooling2D((2, 2)),
+#     # Third convolutional block
+#     Conv2D(256, (3, 3), activation="relu"),
+#     BatchNormalization(),
+#     MaxPooling2D((2, 2)),
 
-    # Flatten feature maps
-    Flatten(),
+#     # Flatten feature maps
+#     Flatten(),
 
-    # Fully connected layers
-    Dense(128, activation="relu"),
-    Dropout(0.5),
+#     # Fully connected layers
+#     Dense(256, activation="relu"),
+#     Dropout(0.5),
 
-    Dense(64, activation="relu"),
-    Dropout(0.3),
+#     Dense(64, activation="relu"),
+#     Dropout(0.3),
 
-    # Binary classification output
-    Dense(1, activation="sigmoid")
-])
+#     # Binary classification output
+#     Dense(1, activation="sigmoid")
+# ])
 
+# model.summary()
+
+# model.compile(
+#     optimizer="adam",
+#     loss="binary_crossentropy",
+#     metrics=["accuracy"]
+# )
+
+
+# Small random changes help the model generalize to new images.
+# These layers are active during training, not during prediction.
+data_augmentation = tf.keras.Sequential(
+    [
+        tf.keras.layers.RandomFlip("horizontal"),
+        tf.keras.layers.RandomRotation(0.05),
+        tf.keras.layers.RandomZoom(0.1),
+    ],
+    name="data_augmentation",
+)
+
+# Load an image model with pretrained weights.
+base_model = tf.keras.applications.MobileNetV2(
+    input_shape=(256, 256, 3),
+    include_top=False,
+    weights="imagenet",
+)
+
+# Initially, train only the new classifier layers.
+base_model.trainable = False
+
+inputs = tf.keras.Input(shape=(256, 256, 3))
+
+x = data_augmentation(inputs)
+
+# The dataset and Flask server provide pixels in [0, 1].
+# MobileNetV2 expects pixels in [-1, 1].
+x = tf.keras.layers.Rescaling(scale=2.0, offset=-1.0)(x)
+
+# Keep the pretrained model's batch normalization in inference mode.
+x = base_model(x, training=False)
+
+x = tf.keras.layers.GlobalAveragePooling2D()(x)
+x = tf.keras.layers.Dropout(0.2)(x)
+outputs = tf.keras.layers.Dense(1, activation="sigmoid")(x)
+
+model = tf.keras.Model(inputs, outputs)
 model.summary()
 
 model.compile(
-    optimizer="adam",
+    optimizer=tf.keras.optimizers.Adam(learning_rate=0.001),
     loss="binary_crossentropy",
-    metrics=["accuracy"]
+    metrics=["accuracy"],
+)
+
+# Save the epoch with the lowest validation loss.
+checkpoint_path = MODEL_DIR / "best_transfer_model.keras"
+
+checkpoint = tf.keras.callbacks.ModelCheckpoint(
+    filepath=checkpoint_path,
+    monitor="val_loss",
+    save_best_only=True,
 )
 
 history = model.fit(
     train_ds,
     validation_data=validation_ds,
-    epochs=EPOCHS
+    epochs=EPOCHS,
+    callbacks=[checkpoint],
 )
+
+# Evaluate and save the best validation checkpoint, not necessarily
+# the model from the final epoch.
+model = tf.keras.models.load_model(checkpoint_path)
 
 test_loss, test_accuracy = model.evaluate(test_ds)
 
