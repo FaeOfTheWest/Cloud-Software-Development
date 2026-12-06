@@ -11,3 +11,7 @@ Assignment 3/backend/.env
 Assignment 4/server/.env
 Assignment 4/test
 Assignment 4/train
+Assignment 4/.venv
+Assignment 4/accuracy.png
+Assignment 4/model/class_names.json
+Assignment 4/model/cat_dog_model.keras
